@@ -547,6 +547,75 @@ export async function runSeeders(): Promise<void> {
         }
     }
 
+
+    // 4b. Seed Discord bot runtimes (kept separate from Minecraft eggs).
+    let botNest = await db.queryOne<{ id: number }>('SELECT id FROM nests WHERE name = ?', ['Discord Bots']);
+    if (!botNest) {
+        const res = await db.execute(
+            'INSERT INTO nests (uuid, author, name, description) VALUES (?, ?, ?, ?)',
+            [crypto.randomUUID(), 'admin@localhost', 'Discord Bots', 'Run Discord bots with Python or Node.js.']
+        );
+        botNest = { id: res.insertId };
+    }
+
+    const botEggs: EggSeedDefinition[] = [
+        {
+            name: 'Node.js Discord Bot',
+            softwareType: 'nodejs',
+            description: 'Run a Discord bot using Node.js. Upload package.json and your entry file.',
+            startup: 'node {{BOT_FILE}}',
+            dockerImages: { 'Node.js 22': 'node:22', 'Node.js 20': 'node:20' },
+            configFiles: {},
+            configStartup: { done: 'Bot process started' },
+            configStop: '',
+            variables: [
+                { name: 'Bot Entry File', description: 'Main JavaScript file.', env_variable: 'BOT_FILE', default_value: 'index.js', user_viewable: true, user_editable: true, rules: 'required|string|max:128' },
+            ],
+        },
+        {
+            name: 'Python Discord Bot',
+            softwareType: 'python',
+            description: 'Run a Discord bot using Python. Upload requirements.txt and your entry file.',
+            startup: 'python3 {{BOT_FILE}}',
+            dockerImages: { 'Python 3.12': 'python:3.12', 'Python 3.11': 'python:3.11' },
+            configFiles: {},
+            configStartup: { done: 'Bot process started' },
+            configStop: '',
+            variables: [
+                { name: 'Bot Entry File', description: 'Main Python file.', env_variable: 'BOT_FILE', default_value: 'main.py', user_viewable: true, user_editable: true, rules: 'required|string|max:128' },
+            ],
+        },
+    ];
+
+    for (const def of botEggs) {
+        const existing = await db.queryOne<{ id: number }>(
+            'SELECT id FROM eggs WHERE nest_id = ? AND software_type = ?', [botNest.id, def.softwareType]
+        );
+        if (!existing) {
+            const result = await db.execute(
+                `INSERT INTO eggs (
+                    uuid, nest_id, author, name, description, features, docker_images,
+                    file_denylist, startup, config_files, config_startup, config_logs, config_stop, software_type
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    crypto.randomUUID(), botNest.id, 'admin@localhost', def.name, def.description,
+                    JSON.stringify([]), JSON.stringify(def.dockerImages), JSON.stringify([]), def.startup,
+                    JSON.stringify(def.configFiles), JSON.stringify(def.configStartup), JSON.stringify({}),
+                    def.configStop, def.softwareType,
+                ]
+            );
+            for (const v of def.variables) {
+                await db.execute(
+                    `INSERT INTO egg_variables (
+                        egg_id, name, description, env_variable, default_value, user_viewable, user_editable, rules
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [result.insertId, v.name, v.description, v.env_variable, v.default_value,
+                     v.user_viewable ? 1 : 0, v.user_editable ? 1 : 0, v.rules]
+                );
+            }
+        }
+    }
+
     // 5. Seed default settings
     const defaultSettings: Record<string, string> = {
         'settings:app:name': config.appName,

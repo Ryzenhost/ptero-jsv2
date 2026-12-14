@@ -1,4 +1,4 @@
-<%- include('partials/header', { title: 'New Server', activeNav: 'servers', contentHeader: '<h1>Create Server<small>Add a new Minecraft server to the panel.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li><a href="/admin/servers">Servers</a></li><li class="active">Create Server</li></ol>' }) %>
+<%- include('partials/header', { title: 'New Server', activeNav: 'servers', contentHeader: '<h1>Create Server<small>Add a new Minecraft or Discord bot server to the panel.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li><a href="/admin/servers">Servers</a></li><li class="active">Create Server</li></ol>' }) %>
 
 <form action="/admin/servers/new" method="POST">
     <div class="row">
@@ -49,7 +49,8 @@
                     </div>
                     <div class="form-group col-sm-6">
                         <label for="pAllocation">Default Allocation</label>
-                        <select id="pAllocation" name="allocation_id" class="form-control" required>
+                        <select id="pAllocation" name="allocation_id" class="form-control">
+                            <option value="">No allocation (Discord bot)</option>
                             <% for (const a of freeAllocations) { %>
                             <option value="<%= a.id %>"><%= a.ip %>:<%= a.port %></option>
                             <% } %>
@@ -101,7 +102,7 @@
     <div class="row">
         <div class="col-md-6">
             <div class="box">
-                <div class="box-header with-border"><h3 class="box-title">Minecraft Software Configuration</h3></div>
+                <div class="box-header with-border"><h3 class="box-title">Server Software Configuration</h3></div>
                 <div class="box-body">
                     <div class="form-group">
                         <label for="pNestId">Nest</label>
@@ -115,12 +116,12 @@
                         <label for="pEggId">Server Software (Egg)</label>
                         <select id="pEggId" name="egg_id" class="form-control">
                             <% for (const e of eggs) { %>
-                            <option value="<%= e.id %>" data-startup="<%= e.startup %>"><%= e.name %></option>
+                            <option value="<%= e.id %>" data-startup="<%= e.startup %>" data-software="<%= e.software_type %>"><%= e.name %></option>
                             <% } %>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="pMinecraftVersion">Minecraft Version</label>
+                        <label for="pMinecraftVersion">Minecraft Version (Minecraft eggs only)</label>
                         <input type="text" id="pMinecraftVersion" name="minecraft_version" class="form-control" value="latest" placeholder="e.g. 1.21.4 or latest">
                     </div>
                     <div class="form-group">
@@ -151,7 +152,7 @@
                             <input id="pSkipScripts" name="skip_scripts" type="checkbox" value="1" />
                             <label for="pSkipScripts">Skip Software Auto-Download</label>
                         </div>
-                        <p class="text-muted small">If unchecked, the panel automatically downloads the selected Minecraft server JAR and generates EULA + server.properties.</p>
+                        <p class="text-muted small">If unchecked, the panel installs bot dependencies from package.json or requirements.txt, or downloads Minecraft server software for Minecraft eggs.</p>
                     </div>
                 </div>
                 <div class="box-footer">
@@ -166,13 +167,20 @@
 document.addEventListener('DOMContentLoaded', function() {
     var eggSelect = document.getElementById('pEggId');
     var startupInput = document.getElementById('pStartup');
-    if (eggSelect && startupInput) {
-        eggSelect.addEventListener('change', function() {
-            var opt = eggSelect.options[eggSelect.selectedIndex];
-            if (opt && opt.dataset.startup) {
-                startupInput.value = opt.dataset.startup;
-            }
-        });
+    var allocationSelect = document.getElementById('pAllocation');
+    function updateEggOptions() {
+        if (!eggSelect) return;
+        var opt = eggSelect.options[eggSelect.selectedIndex];
+        if (opt && startupInput && opt.dataset.startup) startupInput.value = opt.dataset.startup;
+        var isBot = opt && (opt.dataset.software === 'nodejs' || opt.dataset.software === 'python');
+        if (allocationSelect) {
+            allocationSelect.required = !isBot;
+            if (isBot) allocationSelect.value = '';
+        }
+    }
+    if (eggSelect) {
+        eggSelect.addEventListener('change', updateEggOptions);
+        updateEggOptions();
     }
 });
 </script>

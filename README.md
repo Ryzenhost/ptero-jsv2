@@ -110,3 +110,15 @@ More docs: [Migration Guide](docs/MIGRATION.md) · [Testing Guide](docs/TESTING.
 - Built on **[Pterodactyl Panel v1.15.2](https://pterodactyl.io)** (Copyright © 2015–2021 Dane Everitt and contributors).
 - **Node.js + Java Edition** by **Jishnu (JTG STUDIO 2026)** — [YouTube](https://www.youtube.com/@JishnuTech69) · [Discord](https://discord.gg/VMFTDc3jDQ)
 
+
+
+## Discord Bot Hosting (Python and Node.js)
+
+This build adds a **Discord Bots** nest with two eggs:
+
+- **Node.js Discord Bot**: upload `index.js` (or change the `BOT_FILE` startup variable) and `package.json`.
+- **Python Discord Bot**: upload `main.py` (or change `BOT_FILE`) and `requirements.txt`.
+
+Create a server from **Admin → Servers → Create Server**, choose the **Discord Bots** nest and the desired runtime egg. Bot servers do not require a port allocation. Upload the bot files with File Manager, then start the server. During installation, the panel runs `npm install --omit=dev` when `package.json` exists, or installs Python dependencies from `requirements.txt` into the server's `.python-packages` folder. Console output, start/stop/restart, logs and file management use the existing server interface.
+
+**Host prerequisites:** install Node.js + npm for Node.js bots, and Python 3 + pip for Python bots on the machine running this panel. These bot runtimes are spawned as local host processes by this project; this implementation does not add Docker/container isolation. Do not expose this panel to untrusted users on a shared host without adding OS/container-level isolation and resource enforcement.

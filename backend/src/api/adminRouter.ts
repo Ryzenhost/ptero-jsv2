@@ -600,18 +600,19 @@ router.post('/servers/new', async (req: Request, res: Response) => {
         start_on_completion,
     } = req.body || {};
 
-    const alloc = await db.queryOne<any>('SELECT * FROM allocations WHERE id = ? AND server_id IS NULL', [
-        Number(allocation_id),
-    ]);
-    if (!alloc) {
-        setFlash(res, 'error', 'Selected allocation is invalid or already assigned.');
+    const egg = await db.queryOne<any>('SELECT * FROM eggs WHERE id = ?', [Number(egg_id)]);
+    if (!egg) {
+        setFlash(res, 'error', 'Selected server software egg was not found.');
         res.redirect('/admin/servers/new');
         return;
     }
 
-    const egg = await db.queryOne<any>('SELECT * FROM eggs WHERE id = ?', [Number(egg_id)]);
-    if (!egg) {
-        setFlash(res, 'error', 'Selected server software egg was not found.');
+    const needsAllocation = !['nodejs', 'python'].includes(String(egg.software_type));
+    const alloc = allocation_id
+        ? await db.queryOne<any>('SELECT * FROM allocations WHERE id = ? AND server_id IS NULL', [Number(allocation_id)])
+        : null;
+    if (needsAllocation && !alloc) {
+        setFlash(res, 'error', 'Minecraft servers require a valid port allocation.');
         res.redirect('/admin/servers/new');
         return;
     }
@@ -643,7 +644,7 @@ router.post('/servers/new', async (req: Request, res: Response) => {
             parseLimit(memory, 2048),
             parseLimit(disk, 10240),
             parseLimit(cpu, 0),
-            alloc.id,
+            alloc ? alloc.id : null,
             Number(nest_id || egg.nest_id),
             egg.id,
             String(startup || egg.startup),
@@ -655,7 +656,9 @@ router.post('/servers/new', async (req: Request, res: Response) => {
         ]
     );
     const serverId = resIns.insertId;
-    await db.execute('UPDATE allocations SET server_id = ? WHERE id = ?', [serverId, alloc.id]);
+    if (alloc) {
+        await db.execute('UPDATE allocations SET server_id = ? WHERE id = ?', [serverId, alloc.id]);
+    }
 
     // Populate server_variables from egg_variables
     const eggVars = await db.query<any>('SELECT * FROM egg_variables WHERE egg_id = ?', [egg.id]);
